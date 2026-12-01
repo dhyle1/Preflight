@@ -4,6 +4,9 @@ from pathlib import Path
 from preflight.analyzers.directory_analyzer import analyze_directory
 from preflight.analyzers.models import FileAnalysis
 from preflight.checks.runner import run_checks
+from preflight.history.git_log import GitLogError, read_commits_per_file
+from preflight.history.hotspots import find_hotspots
+from preflight.history.models import Hotspot
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -31,7 +34,44 @@ def build_parser() -> argparse.ArgumentParser:
         help="Directory to analyze (default: current directory)",
     )
 
+    hotspots_parser = subparsers.add_parser(
+        "hotspots",
+        help="Show files with the most commits × complexity",
+    )
+
+    hotspots_parser.add_argument(
+        "path",
+        type=Path,
+        nargs="?",
+        default=Path("."),
+        metavar="DIR",
+        help="Directory to analyze (default: current directory)",
+    )
+
     return parser
+
+
+def print_hotspots(hotspots: list[Hotspot]) -> None:
+    print("\nPreflight Hotspots")
+    print("-" * 65)
+
+    if not hotspots:
+        print("  No hotspots found.\n")
+        return
+
+    path_width = max(len(hotspot.path.as_posix()) for hotspot in hotspots)
+
+    print(f"\n  {'FILE':<{path_width}}  {'COMMITS':>7}  {'CC':>4}  {'SCORE':>6}")
+
+    for hotspot in hotspots:
+        print(
+            f"  {hotspot.path.as_posix():<{path_width}}  "
+            f"{hotspot.commits:>7}  "
+            f"{hotspot.complexity:>4}  "
+            f"{hotspot.score:>6}"
+        )
+
+    print()
 
 
 def print_analysis(results: list[FileAnalysis]) -> None:
@@ -122,6 +162,16 @@ def main() -> None:
             print_analysis(directory_analysis)
         except NotADirectoryError as exc:
             raise SystemExit(f"Error: {exc}") from None
+
+    elif args.command == "hotspots":
+        try:
+            directory_analysis = analyze_directory(args.path)
+            commits_per_file = read_commits_per_file(args.path)
+        except (NotADirectoryError, GitLogError) as exc:
+            raise SystemExit(f"Error: {exc}") from None
+
+        hotspots = find_hotspots(directory_analysis, commits_per_file, args.path)
+        print_hotspots(hotspots)
 
     elif args.command is None:
         raise SystemExit(run_checks())
