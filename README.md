@@ -39,6 +39,7 @@ Running `preflight hotspots [DIR]` combines the analysis above with the Git hist
 - A file's complexity is the sum of the cyclomatic complexity of its scored functions.
 - The score is commits × complexity. The 10 files with the highest score are shown, highest first, with ties sorted by path.
 - Files with a score of 0 (no commits or no scored functions) and files that can't be read or parsed are left out.
+- Test files are left out by default, since test functions rarely branch and a file's CC then mostly reflects how many tests it has. A file counts as a test file if it is named `test_*.py`, `*_test.py` or `conftest.py`, or sits in a `tests` or `test` directory below `DIR`. Pass `--include-tests` to rank them too.
 - `DIR` must be inside a Git repository.
 
 ## Requirements
@@ -124,8 +125,9 @@ Most complex: Order.validate (CC 4) at pkg/orders.py:2
 ### `preflight hotspots`
 
 ```bash
-preflight hotspots         # rank files in the current directory
-preflight hotspots src/    # rank files in a specific directory
+preflight hotspots                   # rank files in the current directory
+preflight hotspots src/              # rank files in a specific directory
+preflight hotspots --include-tests   # include test files in the ranking
 ```
 
 Each row shows the file path, its number of commits (`COMMITS`), its total cyclomatic complexity (`CC`) and the score (`SCORE`):
@@ -168,7 +170,6 @@ For `preflight hotspots`:
 
 - `analyze` only reports numbers. It has no complexity thresholds, doesn't produce findings, and can't fail a build, so it isn't usable as a CI gate yet.
 - `analyze` only takes a directory, not a single file.
-- `hotspots` counts test files like any other file, so large test modules can rank high.
 - `hotspots` doesn't follow renames: commits made before a file was renamed aren't counted.
 - `hotspots` always shows the top 10. The limit can't be configured.
 - Complexity and function length are the only metrics so far. File size isn't measured yet.
