@@ -37,6 +37,10 @@ def build_parser() -> argparse.ArgumentParser:
     hotspots_parser = subparsers.add_parser(
         "hotspots",
         help="Show files with the most commits × complexity",
+        description=(
+            "Rank Python files by Git commits multiplied by their total "
+            "cyclomatic complexity, and show the top 10."
+        ),
     )
 
     hotspots_parser.add_argument(
@@ -45,7 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="?",
         default=Path("."),
         metavar="DIR",
-        help="Directory to analyze (default: current directory)",
+        help="Directory in a Git repository to analyze (default: current directory)",
     )
 
     return parser

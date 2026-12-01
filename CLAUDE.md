@@ -13,10 +13,11 @@ Preflight is a small Python 3.11+ CLI for development checks and static analysis
 
 All code lives in `src/preflight/`. Tests in `tests/` mirror that layout, one test module per source module.
 
-- `cli.py`: argparse setup, output formatting, exit handling. Bare `preflight` runs the checks; `preflight analyze [DIR]` runs the analysis.
+- `cli.py`: argparse setup, output formatting, exit handling. Bare `preflight` runs the checks; `preflight analyze [DIR]` runs the analysis; `preflight hotspots [DIR]` ranks files by commits × complexity.
 - `checks/`: `runner.py` runs Ruff, MyPy and Pytest as subprocesses and prints the summary. `models.py` holds `CheckResult`.
 - `analyzers/`: the `analyze` pipeline. `discovery.py` finds `.py` files and skips excluded directories, `ast_analyzer.py` reads and parses one file and records each function's identity and location, `file_analyzer.py` joins the metrics into a `FileAnalysis`, and `directory_analyzer.py` runs it over every discovered file.
 - `metrics/`: `complexity.py` computes cyclomatic complexity with Radon, and `length.py` computes function length. `models.py` holds `FunctionInfo` and `FunctionMetrics`.
+- `history/`: the `hotspots` pipeline. `git_log.py` runs `git log` and counts commits per file, `hotspots.py` combines those counts with the `analyze` results and ranks the files, and `models.py` holds `Hotspot`.
 
 Conventions visible in the code: results are plain dataclasses (frozen where they are values), per-file read and parse errors are recorded on the result instead of stopping the run, and printing stays in `cli.py` and `checks/runner.py`. Follow these unless there is a reason not to, and say what the reason is.
 
@@ -29,6 +30,7 @@ mypy src
 pytest
 preflight                 # runs all three, same as CI
 preflight analyze src/    # run the analyzer on itself
+preflight hotspots        # rank this repo's hotspots
 ```
 
 There is no separate Ruff or Pytest configuration; the tools run with their defaults.
