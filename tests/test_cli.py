@@ -5,7 +5,9 @@ from unittest.mock import Mock
 import pytest
 
 from preflight.analyzers.models import FileAnalysis
-from preflight.cli import build_parser, main, print_analysis
+from preflight.cli import build_parser, main, print_analysis, print_hotspots
+from preflight.history.git_log import GitLogError
+from preflight.history.models import Hotspot
 from preflight.metrics.models import FunctionInfo, FunctionMetrics
 
 
@@ -309,3 +311,70 @@ def test_main_analyze_nonexistent_dir(monkeypatch):
         main()
 
     assert exc_info.value.code == "Error: Invalid directory: nonexistent"
+
+
+def test_parser_hotspots_default_path():
+    args = build_parser().parse_args(["hotspots"])
+
+    assert args.command == "hotspots"
+    assert args.path == Path(".")
+
+
+def test_print_hotspots_valid_hotspot(capsys):
+    print_hotspots([Hotspot(Path("src/a.py"), commits=4, complexity=5)])
+
+    captured = capsys.readouterr()
+
+    assert "COMMITS" in captured.out
+    assert "src/a.py" in captured.out
+    assert "20" in captured.out
+
+
+def test_print_hotspots_no_hotspots(capsys):
+    print_hotspots([])
+
+    assert "No hotspots found." in capsys.readouterr().out
+
+
+def test_main_hotspots_command(monkeypatch):
+    mock_analyze = Mock(return_value=[])
+    mock_read_commits = Mock(return_value={})
+    mock_print = Mock()
+
+    monkeypatch.setattr(sys, "argv", ["preflight", "hotspots", "src/"])
+    monkeypatch.setattr("preflight.cli.analyze_directory", mock_analyze)
+    monkeypatch.setattr("preflight.cli.read_commits_per_file", mock_read_commits)
+    monkeypatch.setattr("preflight.cli.print_hotspots", mock_print)
+
+    main()
+
+    mock_analyze.assert_called_once_with(Path("src/"))
+    mock_read_commits.assert_called_once_with(Path("src/"))
+    mock_print.assert_called_once_with([])
+
+
+def test_main_hotspots_nonexistent_dir(monkeypatch):
+    mock_analyze = Mock(
+        side_effect=NotADirectoryError("Invalid directory: nonexistent")
+    )
+
+    monkeypatch.setattr(sys, "argv", ["preflight", "hotspots", "nonexistent/"])
+    monkeypatch.setattr("preflight.cli.analyze_directory", mock_analyze)
+
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+
+    assert exc_info.value.code == "Error: Invalid directory: nonexistent"
+
+
+def test_main_hotspots_not_a_git_repo(monkeypatch):
+    mock_read_commits = Mock(side_effect=GitLogError("Could not read Git history"))
+
+    monkeypatch.setattr(sys, "argv", ["preflight", "hotspots", "src/"])
+    monkeypatch.setattr("preflight.cli.analyze_directory", Mock(return_value=[]))
+    monkeypatch.setattr("preflight.cli.read_commits_per_file", mock_read_commits)
+
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+
+    assert exc_info.value.code == "Error: Could not read Git history"

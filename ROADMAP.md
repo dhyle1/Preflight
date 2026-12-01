@@ -6,7 +6,7 @@
 
 Preflight runs Ruff, MyPy and Pytest, prints a pass/fail summary, and exits non-zero if any of them fail. Each check only reports whether its tool passed.
 
-It has also started analyzing the code itself: `preflight analyze [DIR]` reports the cyclomatic complexity and length of every function in a directory. It only reports the numbers. There are no thresholds, findings or exit codes based on them yet.
+It has also started analyzing the code itself: `preflight analyze [DIR]` reports the cyclomatic complexity and length of every function in a directory. `preflight hotspots [DIR]` combines that complexity with Git history to rank the files that are both complex and often changed. Both commands only report numbers. There are no thresholds, findings or exit codes based on them yet.
 
 ## Direction
 
@@ -21,6 +21,7 @@ Preflight will keep using Ruff, MyPy and Pytest for what they already do well ra
 - **AST parsing**: files are parsed with Python's `ast` module, respecting declared source encodings. Files that can't be read or parsed are reported with an error without stopping the run.
 - **Cyclomatic complexity**: computed with Radon for regular, nested and async functions and class methods, and printed per file from most to least complex.
 - **Function length**: the physical line span of each function, computed from the AST and printed alongside complexity.
+- **Hotspots**: `preflight hotspots [DIR]` counts commits per file from Git history and ranks the top 10 files by commits × total complexity.
 
 ## Next
 

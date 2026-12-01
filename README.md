@@ -1,11 +1,12 @@
 # Preflight
 
-Preflight is a small Python CLI with two commands:
+Preflight is a small Python CLI with three commands:
 
 - `preflight` runs Ruff, MyPy and Pytest with one command and reports a combined pass/fail result.
 - `preflight analyze [DIR]` finds the Python files in a directory and reports the cyclomatic complexity and length of each function.
+- `preflight hotspots [DIR]` ranks the Python files in a directory by how often they change in Git multiplied by how complex they are.
 
-The plan is to grow it into a lightweight tool for analyzing code maintainability. For now, `analyze` only reports numbers: there are no thresholds, findings or pass/fail results for it yet.
+The plan is to grow it into a lightweight tool for analyzing code maintainability. For now, `analyze` and `hotspots` only report numbers: there are no thresholds, findings or pass/fail results for them yet.
 
 ## What it does
 
@@ -29,6 +30,16 @@ Running `preflight analyze [DIR]` walks `DIR` (the current directory by default)
 - Files are read using their declared source encoding (for example `# -*- coding: latin-1 -*-`), defaulting to UTF-8.
 - Files that can't be read or parsed are listed with an error, and the rest are still analyzed.
 - Symlinked directories aren't followed, and these directories are skipped at any depth: `.git`, `.venv`, `venv`, `.env`, `__pycache__`, `.mypy_cache`, `.pytest_cache`, `.ruff_cache`, `.tox`, `.nox`, `.idea`, `.vscode` and `node_modules`.
+
+### Finding hotspots
+
+Running `preflight hotspots [DIR]` combines the analysis above with the Git history of `DIR` (the current directory by default) to show which files are both complex and often changed. Those are usually the best places to start refactoring.
+
+- Commits are counted per file with `git log --no-merges --numstat --relative`, so only history inside `DIR` is counted and merge commits are skipped.
+- A file's complexity is the sum of the cyclomatic complexity of its scored functions.
+- The score is commits × complexity. The 10 files with the highest score are shown, highest first, with ties sorted by path.
+- Files with a score of 0 (no commits or no scored functions) and files that can't be read or parsed are left out.
+- `DIR` must be inside a Git repository.
 
 ## Requirements
 
@@ -110,6 +121,24 @@ Errors:       1
 Most complex: Order.validate (CC 4) at pkg/orders.py:2
 ```
 
+### `preflight hotspots`
+
+```bash
+preflight hotspots         # rank files in the current directory
+preflight hotspots src/    # rank files in a specific directory
+```
+
+Each row shows the file path, its number of commits (`COMMITS`), its total cyclomatic complexity (`CC`) and the score (`SCORE`):
+
+```text
+Preflight Hotspots
+-----------------------------------------------------------------
+
+  FILE           COMMITS    CC   SCORE
+  pkg/orders.py        4     4      16
+  pkg/utils.py         6     2      12
+```
+
 ## Exit codes
 
 For `preflight`:
@@ -128,10 +157,20 @@ For `preflight analyze`:
 | 0         | Analysis finished, whatever the complexity values |
 | 1         | The given path isn't a directory                  |
 
+For `preflight hotspots`:
+
+| Exit code | Description                                                       |
+| --------- | ----------------------------------------------------------------- |
+| 0         | Ranking finished, whatever the scores                             |
+| 1         | The given path isn't a directory or its Git history can't be read |
+
 ## Limitations
 
 - `analyze` only reports numbers. It has no complexity thresholds, doesn't produce findings, and can't fail a build, so it isn't usable as a CI gate yet.
 - `analyze` only takes a directory, not a single file.
+- `hotspots` counts test files like any other file, so large test modules can rank high.
+- `hotspots` doesn't follow renames: commits made before a file was renamed aren't counted.
+- `hotspots` always shows the top 10. The limit can't be configured.
 - Complexity and function length are the only metrics so far. File size isn't measured yet.
 - The `preflight` checks always run on `.` and `src`. Their paths can't be configured.
 - There is no configuration file.
@@ -149,6 +188,7 @@ Preflight can also be run on itself:
 ```bash
 preflight
 preflight analyze src/
+preflight hotspots
 ```
 
 ## Roadmap
