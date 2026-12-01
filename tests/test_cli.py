@@ -318,6 +318,13 @@ def test_parser_hotspots_default_path():
 
     assert args.command == "hotspots"
     assert args.path == Path(".")
+    assert args.include_tests is False
+
+
+def test_parser_hotspots_include_tests():
+    args = build_parser().parse_args(["hotspots", "--include-tests"])
+
+    assert args.include_tests is True
 
 
 def test_print_hotspots_valid_hotspot(capsys):
@@ -378,3 +385,17 @@ def test_main_hotspots_not_a_git_repo(monkeypatch):
         main()
 
     assert exc_info.value.code == "Error: Could not read Git history"
+
+
+def test_main_hotspots_include_tests(monkeypatch):
+    mock_find = Mock(return_value=[])
+
+    monkeypatch.setattr(sys, "argv", ["preflight", "hotspots", "--include-tests"])
+    monkeypatch.setattr("preflight.cli.analyze_directory", Mock(return_value=[]))
+    monkeypatch.setattr("preflight.cli.read_commits_per_file", Mock(return_value={}))
+    monkeypatch.setattr("preflight.cli.find_hotspots", mock_find)
+    monkeypatch.setattr("preflight.cli.print_hotspots", Mock())
+
+    main()
+
+    mock_find.assert_called_once_with([], {}, Path("."), include_tests=True)

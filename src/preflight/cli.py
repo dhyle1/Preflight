@@ -39,7 +39,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Show files with the most commits × complexity",
         description=(
             "Rank Python files by Git commits multiplied by their total "
-            "cyclomatic complexity, and show the top 10."
+            "cyclomatic complexity, and show the top 10. Test files are "
+            "excluded unless --include-tests is given."
         ),
     )
 
@@ -50,6 +51,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path("."),
         metavar="DIR",
         help="Directory in a Git repository to analyze (default: current directory)",
+    )
+
+    hotspots_parser.add_argument(
+        "--include-tests",
+        action="store_true",
+        help="Include test files in the ranking",
     )
 
     return parser
@@ -174,7 +181,12 @@ def main() -> None:
         except (NotADirectoryError, GitLogError) as exc:
             raise SystemExit(f"Error: {exc}") from None
 
-        hotspots = find_hotspots(directory_analysis, commits_per_file, args.path)
+        hotspots = find_hotspots(
+            directory_analysis,
+            commits_per_file,
+            args.path,
+            include_tests=args.include_tests,
+        )
         print_hotspots(hotspots)
 
     elif args.command is None:
