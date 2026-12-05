@@ -7,6 +7,8 @@ from preflight.checks.runner import run_checks
 from preflight.history.git_log import GitLogError, read_commits_per_file
 from preflight.history.hotspots import find_hotspots
 from preflight.history.models import Hotspot
+from preflight.llm.client import ExplainError, explain
+from preflight.llm.prompt import build_analysis_prompt, build_hotspots_prompt
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,6 +36,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Directory to analyze (default: current directory)",
     )
 
+    analyze_parser.add_argument(
+        "--explain",
+        action="store_true",
+        help=(
+            "Also ask Claude to explain the results in plain language. "
+            "Needs the llm extra and ANTHROPIC_API_KEY."
+        ),
+    )
+
     hotspots_parser = subparsers.add_parser(
         "hotspots",
         help="Show files with the most commits × complexity",
@@ -59,7 +70,28 @@ def build_parser() -> argparse.ArgumentParser:
         help="Include test files in the ranking",
     )
 
+    hotspots_parser.add_argument(
+        "--explain",
+        action="store_true",
+        help=(
+            "Also ask Claude to explain the results in plain language. "
+            "Needs the llm extra and ANTHROPIC_API_KEY."
+        ),
+    )
+
     return parser
+
+
+def print_explanation(prompt: str) -> None:
+    try:
+        explanation = explain(prompt)
+    except ExplainError as exc:
+        raise SystemExit(f"Error: {exc}") from None
+
+    print("Explanation (AI-generated, based only on the results above)")
+    print("-" * 65)
+    print(explanation)
+    print()
 
 
 def print_hotspots(hotspots: list[Hotspot]) -> None:
@@ -170,9 +202,13 @@ def main() -> None:
     if args.command == "analyze":
         try:
             directory_analysis = analyze_directory(args.path)
-            print_analysis(directory_analysis)
         except NotADirectoryError as exc:
             raise SystemExit(f"Error: {exc}") from None
+
+        print_analysis(directory_analysis)
+
+        if args.explain:
+            print_explanation(build_analysis_prompt(directory_analysis))
 
     elif args.command == "hotspots":
         try:
@@ -188,6 +224,9 @@ def main() -> None:
             include_tests=args.include_tests,
         )
         print_hotspots(hotspots)
+
+        if args.explain:
+            print_explanation(build_hotspots_prompt(hotspots))
 
     elif args.command is None:
         raise SystemExit(run_checks())

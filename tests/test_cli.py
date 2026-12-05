@@ -8,6 +8,7 @@ from preflight.analyzers.models import FileAnalysis
 from preflight.cli import build_parser, main, print_analysis, print_hotspots
 from preflight.history.git_log import GitLogError
 from preflight.history.models import Hotspot
+from preflight.llm.client import ExplainError
 from preflight.metrics.models import FunctionInfo, FunctionMetrics
 
 
@@ -399,3 +400,76 @@ def test_main_hotspots_include_tests(monkeypatch):
     main()
 
     mock_find.assert_called_once_with([], {}, Path("."), include_tests=True)
+
+
+def test_parser_explain_is_off_by_default():
+    parser = build_parser()
+
+    assert parser.parse_args(["analyze"]).explain is False
+    assert parser.parse_args(["hotspots"]).explain is False
+
+
+def test_main_analyze_without_explain_does_not_call_llm(monkeypatch):
+    mock_explain = Mock()
+
+    monkeypatch.setattr(sys, "argv", ["preflight", "analyze", "src/"])
+    monkeypatch.setattr("preflight.cli.analyze_directory", Mock(return_value=[]))
+    monkeypatch.setattr("preflight.cli.print_analysis", Mock())
+    monkeypatch.setattr("preflight.cli.explain", mock_explain)
+
+    main()
+
+    mock_explain.assert_not_called()
+
+
+def test_main_analyze_explain(monkeypatch, capsys):
+    results = [
+        FileAnalysis(
+            path=Path("pkg/orders.py"),
+            function_metrics=[_function("load", 9, 3)],
+            error=None,
+        )
+    ]
+    mock_explain = Mock(return_value="load is the most complex function.")
+
+    monkeypatch.setattr(sys, "argv", ["preflight", "analyze", "--explain"])
+    monkeypatch.setattr("preflight.cli.analyze_directory", Mock(return_value=results))
+    monkeypatch.setattr("preflight.cli.explain", mock_explain)
+
+    main()
+
+    prompt = mock_explain.call_args.args[0]
+    assert "pkg/orders.py:9 load CC=3" in prompt
+    output = capsys.readouterr().out
+    assert output.index("Summary") < output.index("Explanation (AI-generated")
+    assert "load is the most complex function." in output
+
+
+def test_main_hotspots_explain(monkeypatch, capsys):
+    hotspots = [Hotspot(Path("pkg/orders.py"), commits=4, complexity=4)]
+    mock_explain = Mock(return_value="orders.py changes often.")
+
+    monkeypatch.setattr(sys, "argv", ["preflight", "hotspots", "--explain"])
+    monkeypatch.setattr("preflight.cli.analyze_directory", Mock(return_value=[]))
+    monkeypatch.setattr("preflight.cli.read_commits_per_file", Mock(return_value={}))
+    monkeypatch.setattr("preflight.cli.find_hotspots", Mock(return_value=hotspots))
+    monkeypatch.setattr("preflight.cli.explain", mock_explain)
+
+    main()
+
+    assert "pkg/orders.py COMMITS=4 CC=4 SCORE=16" in mock_explain.call_args.args[0]
+    assert "orders.py changes often." in capsys.readouterr().out
+
+
+def test_main_explain_error_exits_after_printing_results(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["preflight", "analyze", "--explain"])
+    monkeypatch.setattr("preflight.cli.analyze_directory", Mock(return_value=[]))
+    monkeypatch.setattr(
+        "preflight.cli.explain", Mock(side_effect=ExplainError("No API key"))
+    )
+
+    with pytest.raises(SystemExit) as exc_info:
+        main()
+
+    assert exc_info.value.code == "Error: No API key"
+    assert "Summary" in capsys.readouterr().out

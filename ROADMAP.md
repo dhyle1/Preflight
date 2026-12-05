@@ -21,6 +21,7 @@ Preflight will keep using Ruff, MyPy and Pytest for what they already do well ra
 - **AST parsing**: files are parsed with Python's `ast` module, respecting declared source encodings. Files that can't be read or parsed are reported with an error without stopping the run.
 - **Cyclomatic complexity**: computed with Radon for regular, nested and async functions and class methods, and printed per file from most to least complex.
 - **Function length**: the physical line span of each function, computed from the AST and printed alongside complexity.
+- **Explanations**: `--explain` on `analyze` and `hotspots` asks Claude to explain the results in plain language. It is optional, and the explanation only describes the deterministic results, it doesn't add findings.
 - **Hotspots**: `preflight hotspots [DIR]` counts commits per file from Git history and ranks the top 10 files by commits × total complexity. Test files are excluded unless `--include-tests` is given.
 
 ## Next
@@ -42,6 +43,6 @@ Preflight will keep using Ruff, MyPy and Pytest for what they already do well ra
 ## Out of scope for now
 
 - Web dashboard
-- AI-dependent analysis
+- AI-dependent analysis. The analysis itself stays deterministic; `--explain` only describes its results.
 - IDE integration
 - Multi-language support
