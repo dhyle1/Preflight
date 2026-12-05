@@ -4,6 +4,9 @@ from preflight.history.models import Hotspot
 # Cap the list to keep the prompt small. The totals still count every file.
 MAX_FUNCTIONS = 20
 
+# Based on Radon's complexity rank boundaries.
+CC_THRESHOLDS = (10, 20)
+
 SYSTEM_PROMPT = (
     "You explain the output of Preflight, a static analysis tool for Python. "
     "Explain the results you are given in plain language for a developer: "
@@ -44,9 +47,16 @@ def build_analysis_prompt(results: list[FileAnalysis]) -> str:
         f"Files: {len(results)}",
         f"Functions: {function_count}",
         f"Files with errors: {len(errors)}",
-        "",
-        f"Most complex functions (up to {MAX_FUNCTIONS}):",
     ]
+
+    # All scored functions have a complexity value; "or 0" satisfies mypy.
+    complexities = [metric.complexity or 0 for _, metric in scored]
+    for threshold in CC_THRESHOLDS:
+        count = sum(complexity > threshold for complexity in complexities)
+        lines.append(f"Functions with CC above {threshold}: {count}")
+
+    lines.append("")
+    lines.append(f"Most complex functions (up to {MAX_FUNCTIONS}):")
 
     if scored:
         for path, metric in scored[:MAX_FUNCTIONS]:

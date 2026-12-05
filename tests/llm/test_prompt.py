@@ -89,6 +89,47 @@ def test_analysis_prompt_caps_number_of_functions():
     assert " f1 CC=1 " not in prompt
 
 
+def test_analysis_prompt_counts_functions_above_thresholds():
+    results = [
+        FileAnalysis(
+            path=Path("a.py"),
+            function_metrics=[
+                _function("simple", 1, 10),
+                _function("complex", 5, 11),
+                _function("unscored", 9, None),
+            ],
+            error=None,
+        ),
+        FileAnalysis(
+            path=Path("b.py"),
+            function_metrics=[_function("very_complex", 1, 21)],
+            error=None,
+        ),
+    ]
+
+    prompt = build_analysis_prompt(results)
+
+    assert "Functions with CC above 10: 2" in prompt
+    assert "Functions with CC above 20: 1" in prompt
+
+
+def test_analysis_prompt_counts_cover_functions_beyond_the_cap():
+    results = [
+        FileAnalysis(
+            path=Path("big.py"),
+            function_metrics=[
+                _function(f"f{i}", i, 15) for i in range(1, MAX_FUNCTIONS + 6)
+            ],
+            error=None,
+        )
+    ]
+
+    prompt = build_analysis_prompt(results)
+
+    assert prompt.count("CC=") == MAX_FUNCTIONS
+    assert f"Functions with CC above 10: {MAX_FUNCTIONS + 5}" in prompt
+
+
 def test_hotspots_prompt_lists_hotspots_in_order():
     hotspots = [
         Hotspot(Path("pkg/orders.py"), commits=4, complexity=4),

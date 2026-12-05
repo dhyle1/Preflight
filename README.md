@@ -49,7 +49,7 @@ Running `preflight hotspots [DIR]` combines the analysis above with the Git hist
 Adding `--explain` to `analyze` or `hotspots` prints the normal output first, then sends a summary of the results to the [Claude API](https://platform.claude.com/docs) and prints Claude's explanation under its own heading, marked as AI-generated.
 
 - The numbers above it are still the source of truth. Claude is told to use only the results it is given and not to add findings of its own, but its explanation can still be wrong.
-- For `analyze`, Claude gets the totals, the 20 most complex functions and any files with errors. For `hotspots`, it gets the ranked files. No source code is sent.
+- For `analyze`, Claude gets the totals, how many functions have a CC above 10 and above 20, the 20 most complex functions and any files with errors. For `hotspots`, it gets the ranked files. No source code is sent.
 - It uses the `claude-opus-5-5` model. Each run is one API call and is billed to your Anthropic account.
 - If the call fails (no API key, rejected key, network error), Preflight prints an error and exits with code 1 after the normal output.
 
@@ -193,6 +193,7 @@ For `preflight hotspots`:
 - `hotspots` doesn't follow renames: commits made before a file was renamed aren't counted.
 - `hotspots` always shows the top 10. The limit can't be configured.
 - Complexity and function length are the only metrics so far. File size isn't measured yet.
+- Radon doesn't score methods of classes defined inside a function. They show `-` for complexity and are left out of the `--explain` counts and function list.
 - The `preflight` checks always run on `.` and `src`. Their paths can't be configured.
 - There is no configuration file.
 
