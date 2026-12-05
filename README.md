@@ -159,6 +159,24 @@ Preflight Hotspots
   pkg/utils.py         6     2      12
 ```
 
+With `--explain`, Claude's explanation follows the table. Running `preflight hotspots --explain` on Preflight itself gives something like this (shortened):
+
+```text
+  FILE                                      COMMITS    CC   SCORE
+  src/preflight/cli.py                           14    31     434
+  src/preflight/checks/runner.py                 12    15     180
+  src/preflight/analyzers/ast_analyzer.py         8     9      72
+  ...
+
+Explanation (AI-generated, based only on the results above)
+-----------------------------------------------------------------
+**`src/preflight/cli.py` is the clear hotspot.** It has both the most commits (14) and the highest total complexity (CC=31) of any file. Its score of 434 is more than double the next file. ...
+
+## Where to start
+
+Start with `cli.py`. Look at which functions contribute most to its CC of 31, and see whether the frequent changes cluster in the same places. ...
+```
+
 ## Exit codes
 
 For `preflight`:
