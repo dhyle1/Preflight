@@ -17,6 +17,7 @@ All code lives in `src/preflight/`. Tests in `tests/` mirror that layout, one te
 - `checks/`: `runner.py` runs Ruff, MyPy and Pytest as subprocesses and prints the summary. `models.py` holds `CheckResult`.
 - `analyzers/`: the `analyze` pipeline. `discovery.py` finds `.py` files and skips excluded directories, `ast_analyzer.py` reads and parses one file and records each function's identity and location, `file_analyzer.py` joins the metrics into a `FileAnalysis`, and `directory_analyzer.py` runs it over every discovered file.
 - `metrics/`: `complexity.py` computes cyclomatic complexity with Radon, and `length.py` computes function length. `models.py` holds `FunctionInfo` and `FunctionMetrics`.
+- `llm/`: the optional `--explain` flag. `prompt.py` turns `analyze` and `hotspots` results into a text prompt, and `client.py` sends it to Claude with the `anthropic` SDK (the `llm` extra) and returns the answer.
 - `history/`: the `hotspots` pipeline. `git_log.py` runs `git log` and counts commits per file, `hotspots.py` combines those counts with the `analyze` results and ranks the files, and `models.py` holds `Hotspot`.
 
 Conventions visible in the code: results are plain dataclasses (frozen where they are values), per-file read and parse errors are recorded on the result instead of stopping the run, and printing stays in `cli.py` and `checks/runner.py`. Follow these unless there is a reason not to, and say what the reason is.
@@ -39,7 +40,7 @@ There is no separate Ruff or Pytest configuration; the tools run with their defa
 
 - Aim for simple, readable, correct code. Prefer the obvious solution over the clever one.
 - Make focused changes. Do not refactor, rename or reformat code that the task does not touch.
-- Do not add abstractions, configuration or dependencies until a real need exists. Radon is the only runtime dependency, and adding another one is a decision for Hy.
+- Do not add abstractions, configuration or dependencies until a real need exists. Radon is the only required runtime dependency (`anthropic` is in the optional `llm` extra), and adding another one is a decision for Hy.
 - Preserve existing behavior, output format and exit codes unless the change is meant to alter them. If it is, say so.
 - Think about edge cases (unreadable files, bad syntax, empty directories, missing tools) and how a change will be tested.
 - When there is a real tradeoff, explain it briefly and name the alternative you rejected.

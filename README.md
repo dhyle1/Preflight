@@ -6,6 +6,8 @@ Preflight is a small Python CLI with three commands:
 - `preflight analyze [DIR]` finds the Python files in a directory and reports the cyclomatic complexity and length of each function.
 - `preflight hotspots [DIR]` ranks the Python files in a directory by how often they change in Git multiplied by how complex they are.
 
+`analyze` and `hotspots` can also ask Claude to explain their results in plain language with `--explain`. This is optional and off by default.
+
 The plan is to grow it into a lightweight tool for analyzing code maintainability. For now, `analyze` and `hotspots` only report numbers: there are no thresholds, findings or pass/fail results for them yet.
 
 ## What it does
@@ -42,6 +44,15 @@ Running `preflight hotspots [DIR]` combines the analysis above with the Git hist
 - Test files are left out by default, since test functions rarely branch and a file's CC then mostly reflects how many tests it has. A file counts as a test file if it is named `test_*.py`, `*_test.py` or `conftest.py`, or sits in a `tests` or `test` directory below `DIR`. Pass `--include-tests` to rank them too.
 - `DIR` must be inside a Git repository.
 
+### Explaining results with Claude
+
+Adding `--explain` to `analyze` or `hotspots` prints the normal output first, then sends a summary of the results to the [Claude API](https://platform.claude.com/docs) and prints Claude's explanation under its own heading, marked as AI-generated.
+
+- The numbers above it are still the source of truth. Claude is told to use only the results it is given and not to add findings of its own, but its explanation can still be wrong.
+- For `analyze`, Claude gets the totals, the 20 most complex functions and any files with errors. For `hotspots`, it gets the ranked files. No source code is sent.
+- It uses the `claude-opus-5-5` model. Each run is one API call and is billed to your Anthropic account.
+- If the call fails (no API key, rejected key, network error), Preflight prints an error and exits with code 1 after the normal output.
+
 ## Requirements
 
 - Python 3.11+
@@ -49,6 +60,9 @@ Running `preflight hotspots [DIR]` combines the analysis above with the Git hist
 - For `preflight` only:
   - Ruff, MyPy and Pytest installed in the same environment. Preflight calls them by name, so they need to be on your `PATH`.
   - Code in a `src/` directory, since MyPy is run on `src`.
+- For `--explain` only:
+  - The `anthropic` package, installed with the `llm` extra (see [Installation](#installation)).
+  - An Anthropic API key, created at [console.anthropic.com](https://console.anthropic.com/), in the `ANTHROPIC_API_KEY` environment variable.
 
 If one of the tools isn't installed, Preflight reports that check as failed with a "not found" message and still runs the others.
 
@@ -65,6 +79,8 @@ pip install -e ".[dev]"
 ```
 
 On Windows, activate the environment with `.venv\Scripts\activate` instead.
+
+The `dev` extra also installs the `anthropic` package needed by `--explain`. To install Preflight with only that, use `pip install -e ".[llm]"`.
 
 ## Usage
 
@@ -92,8 +108,9 @@ Summary
 ### `preflight analyze`
 
 ```bash
-preflight analyze          # analyze the current directory
-preflight analyze src/     # analyze a specific directory
+preflight analyze             # analyze the current directory
+preflight analyze src/        # analyze a specific directory
+preflight analyze --explain   # also explain the results with Claude
 ```
 
 Files are listed in path order. Within each file, functions are sorted from most to least complex, with their starting line (`LINE`), cyclomatic complexity (`CC`) and length in lines (`LEN`). Functions without a complexity score come last. A summary at the end gives the totals and the most complex function, if any were scored:
@@ -128,6 +145,7 @@ Most complex: Order.validate (CC 4) at pkg/orders.py:2
 preflight hotspots                   # rank files in the current directory
 preflight hotspots src/              # rank files in a specific directory
 preflight hotspots --include-tests   # include test files in the ranking
+preflight hotspots --explain         # also explain the ranking with Claude
 ```
 
 Each row shows the file path, its number of commits (`COMMITS`), its total cyclomatic complexity (`CC`) and the score (`SCORE`):
@@ -158,6 +176,7 @@ For `preflight analyze`:
 | --------- | ------------------------------------------------- |
 | 0         | Analysis finished, whatever the complexity values |
 | 1         | The given path isn't a directory                  |
+| 1         | `--explain` was given and the explanation failed  |
 
 For `preflight hotspots`:
 
@@ -165,6 +184,7 @@ For `preflight hotspots`:
 | --------- | ----------------------------------------------------------------- |
 | 0         | Ranking finished, whatever the scores                             |
 | 1         | The given path isn't a directory or its Git history can't be read |
+| 1         | `--explain` was given and the explanation failed                  |
 
 ## Limitations
 
