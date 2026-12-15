@@ -11,6 +11,17 @@ from preflight.llm.client import ExplainError, explain
 from preflight.llm.prompt import build_analysis_prompt, build_hotspots_prompt
 
 
+def _add_explain_flag(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--explain",
+        action="store_true",
+        help=(
+            "Also ask Claude to explain the results in plain language. "
+            "Needs the llm extra and ANTHROPIC_API_KEY."
+        ),
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
@@ -36,14 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Directory to analyze (default: current directory)",
     )
 
-    analyze_parser.add_argument(
-        "--explain",
-        action="store_true",
-        help=(
-            "Also ask Claude to explain the results in plain language. "
-            "Needs the llm extra and ANTHROPIC_API_KEY."
-        ),
-    )
+    _add_explain_flag(analyze_parser)
 
     hotspots_parser = subparsers.add_parser(
         "hotspots",
@@ -70,14 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Include test files in the ranking",
     )
 
-    hotspots_parser.add_argument(
-        "--explain",
-        action="store_true",
-        help=(
-            "Also ask Claude to explain the results in plain language. "
-            "Needs the llm extra and ANTHROPIC_API_KEY."
-        ),
-    )
+    _add_explain_flag(hotspots_parser)
 
     return parser
 
