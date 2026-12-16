@@ -169,21 +169,21 @@ def print_file_analysis(analysis: FileAnalysis, name_column_width: int) -> None:
         )
 
 
-def print_analysis_summary(results: list[FileAnalysis]) -> None:
+def print_analysis_summary(analyses: list[FileAnalysis]) -> None:
     function_count = sum(
-        len(file_analysis.function_metrics) for file_analysis in results
+        len(analysis.function_metrics) for analysis in analyses
     )
     scored_functions = [
-        (file_analysis.path, metric.function, metric.complexity)
-        for file_analysis in results
-        for metric in file_analysis.function_metrics
+        (analysis.path, metric.function, metric.complexity)
+        for analysis in analyses
+        for metric in analysis.function_metrics
         if metric.complexity is not None
     ]
-    errors = sum(file_analysis.error is not None for file_analysis in results)
+    errors = sum(analysis.error is not None for analysis in analyses)
 
     print("\nSummary")
     print("-------")
-    print(f"Files:        {len(results)}")
+    print(f"Files:        {len(analyses)}")
     print(f"Functions:    {function_count}")
     print(f"Errors:       {errors}")
 
@@ -204,24 +204,24 @@ def main() -> None:
 
     if args.command == "analyze":
         try:
-            directory_analysis = analyze_directory(args.path)
+            analyses = analyze_directory(args.path)
         except NotADirectoryError as exc:
             raise SystemExit(f"Error: {exc}") from None
 
-        print_analysis(directory_analysis)
+        print_analysis(analyses)
 
         if args.explain:
-            print_explanation(build_analysis_prompt(directory_analysis))
+            print_explanation(build_analysis_prompt(analyses))
 
     elif args.command == "hotspots":
         try:
-            directory_analysis = analyze_directory(args.path)
+            analyses = analyze_directory(args.path)
             commits_per_file = read_commits_per_file(args.path)
         except (NotADirectoryError, GitLogError) as exc:
             raise SystemExit(f"Error: {exc}") from None
 
         hotspots = find_hotspots(
-            directory_analysis,
+            analyses,
             commits_per_file,
             args.path,
             include_tests=args.include_tests,
