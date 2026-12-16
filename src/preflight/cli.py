@@ -2,7 +2,7 @@ import argparse
 from pathlib import Path
 
 from preflight.analyzers.directory_analyzer import analyze_directory
-from preflight.analyzers.models import FileAnalysis
+from preflight.analyzers.models import FileAnalysis, FunctionMetrics
 from preflight.checks.runner import run_checks
 from preflight.history.git_log import GitLogError, read_commits_per_file
 from preflight.history.hotspots import find_hotspots
@@ -114,53 +114,59 @@ def print_hotspots(hotspots: list[Hotspot]) -> None:
     print()
 
 
-def print_analysis(results: list[FileAnalysis]) -> None:
+def print_analysis(analyses: list[FileAnalysis]) -> None:
     print("\nPreflight Analysis")
     print("-" * 65)
 
-    name_width = max(
-        (
-            len(metric.function.name)
-            for file_analysis in results
-            for metric in file_analysis.function_metrics
-        ),
-        default=0,
+    name_column_width = max_function_name_length(analyses)
+
+    for analysis in analyses:
+        print_file_analysis(analysis, name_column_width)
+
+    print_analysis_summary(analyses)
+    print()
+
+
+def max_function_name_length(analyses: list[FileAnalysis]) -> int:
+    names = (
+        metric.function.name
+        for analysis in analyses
+        for metric in analysis.function_metrics
+    )
+    return max((len(name) for name in names), default=0)
+
+
+def most_complex_first(metric: FunctionMetrics) -> tuple[bool, int, int]:
+    # Functions without a complexity score go last; ties keep source order.
+    return (
+        metric.complexity is None,
+        -(metric.complexity or 0),
+        metric.function.start_line,
     )
 
-    for file_analysis in results:
-        print(f"\n{file_analysis.path}")
 
-        if file_analysis.error is not None:
-            print(f"  Error: {file_analysis.error}")
-            continue
+def print_file_analysis(analysis: FileAnalysis, name_column_width: int) -> None:
+    print(f"\n{analysis.path}")
 
-        if not file_analysis.function_metrics:
-            print("  No functions found.")
-            continue
+    if analysis.error is not None:
+        print(f"  Error: {analysis.error}")
+        return
 
-        metrics = sorted(
-            file_analysis.function_metrics,
-            key=lambda metric: (
-                metric.complexity is None,
-                -(metric.complexity or 0),
-                metric.function.start_line,
-            ),
+    if not analysis.function_metrics:
+        print("  No functions found.")
+        return
+
+    print(f"  {'':<{name_column_width}}  {'LINE':>4}  {'CC':>4}  {'LEN':>4}")
+
+    for metric in sorted(analysis.function_metrics, key=most_complex_first):
+        complexity = "-" if metric.complexity is None else metric.complexity
+
+        print(
+            f"  {metric.function.name:<{name_column_width}}  "
+            f"{metric.function.start_line:>4}  "
+            f"{complexity:>4}  "
+            f"{metric.length:>4}"
         )
-
-        print(f"  {'':<{name_width}}  {'LINE':>4}  {'CC':>4}  {'LEN':>4}")
-
-        for metric in metrics:
-            complexity = "-" if metric.complexity is None else metric.complexity
-
-            print(
-                f"  {metric.function.name:<{name_width}}  "
-                f"{metric.function.start_line:>4}  "
-                f"{complexity:>4}  "
-                f"{metric.length:>4}"
-            )
-
-    print_analysis_summary(results)
-    print()
 
 
 def print_analysis_summary(results: list[FileAnalysis]) -> None:
