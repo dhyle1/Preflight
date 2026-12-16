@@ -118,16 +118,16 @@ def print_analysis(analyses: list[FileAnalysis]) -> None:
     print("\nPreflight Analysis")
     print("-" * 65)
 
-    name_column_width = max_function_name_length(analyses)
+    name_column_width = _max_function_name_length(analyses)
 
     for analysis in analyses:
-        print_file_analysis(analysis, name_column_width)
+        _print_file_analysis(analysis, name_column_width)
 
-    print_analysis_summary(analyses)
+    _print_analysis_summary(analyses)
     print()
 
 
-def max_function_name_length(analyses: list[FileAnalysis]) -> int:
+def _max_function_name_length(analyses: list[FileAnalysis]) -> int:
     names = (
         metric.function.name
         for analysis in analyses
@@ -136,16 +136,7 @@ def max_function_name_length(analyses: list[FileAnalysis]) -> int:
     return max((len(name) for name in names), default=0)
 
 
-def most_complex_first(metric: FunctionMetrics) -> tuple[bool, int, int]:
-    # Functions without a complexity score go last; ties keep source order.
-    return (
-        metric.complexity is None,
-        -(metric.complexity or 0),
-        metric.function.start_line,
-    )
-
-
-def print_file_analysis(analysis: FileAnalysis, name_column_width: int) -> None:
+def _print_file_analysis(analysis: FileAnalysis, name_column_width: int) -> None:
     print(f"\n{analysis.path}")
 
     if analysis.error is not None:
@@ -158,7 +149,7 @@ def print_file_analysis(analysis: FileAnalysis, name_column_width: int) -> None:
 
     print(f"  {'':<{name_column_width}}  {'LINE':>4}  {'CC':>4}  {'LEN':>4}")
 
-    for metric in sorted(analysis.function_metrics, key=most_complex_first):
+    for metric in sorted(analysis.function_metrics, key=_most_complex_first):
         complexity = "-" if metric.complexity is None else metric.complexity
 
         print(
@@ -169,7 +160,16 @@ def print_file_analysis(analysis: FileAnalysis, name_column_width: int) -> None:
         )
 
 
-def print_analysis_summary(analyses: list[FileAnalysis]) -> None:
+def _most_complex_first(metric: FunctionMetrics) -> tuple[bool, int, int]:
+    # Functions without a complexity score go last; ties keep source order.
+    return (
+        metric.complexity is None,
+        -(metric.complexity or 0),
+        metric.function.start_line,
+    )
+
+
+def _print_analysis_summary(analyses: list[FileAnalysis]) -> None:
     function_count = sum(
         len(analysis.function_metrics) for analysis in analyses
     )
