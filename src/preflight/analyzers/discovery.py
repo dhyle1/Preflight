@@ -29,17 +29,18 @@ def discover_python_files(root: Path) -> list[Path]:
     if not root.is_dir():
         raise NotADirectoryError(f"Invalid directory: {root}")
 
-    files: list[Path] = []
+    python_files: list[Path] = []
 
-    for current_dir, dirs, filenames in os.walk(root, followlinks=False):
-        dirs[:] = [
-            directory
-            for directory in dirs
-            if directory not in EXCLUDED_DIRS
+    for directory, subdirectories, filenames in os.walk(root, followlinks=False):
+        # Modify in place to prevent os.walk from descending into excluded directories.
+        subdirectories[:] = [
+            name for name in subdirectories if name not in EXCLUDED_DIRS
         ]
+
+        directory_path = Path(directory)
 
         for filename in filenames:
             if filename.endswith(".py"):
-                files.append(Path(current_dir) / filename)
+                python_files.append(directory_path / filename)
 
-    return sorted(files)
+    return sorted(python_files)
