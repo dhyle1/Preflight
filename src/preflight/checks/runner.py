@@ -44,13 +44,7 @@ def print_summary(check_results: list[CheckResult]) -> None:
     passed = 0
 
     for result in check_results:
-        status = "passed" if result.passed else "failed"
-        symbol = "✓" if result.passed else "x"
-
-        if result.tool_missing:
-            status = "not found (is it installed and on PATH?)"
-
-        print(f"{symbol} {result.name} {status}")
+        print(format_check_result(result))
 
         if result.passed:
             passed += 1
@@ -58,3 +52,14 @@ def print_summary(check_results: list[CheckResult]) -> None:
     print("\nSummary")
     print("-------")
     print(f"{passed}/{len(check_results)} checks passed")
+
+
+def format_check_result(result: CheckResult) -> str:
+    if result.tool_missing:
+        return f"x {result.name} not found (is it installed and on PATH?)"
+
+    if result.passed:
+        return f"✓ {result.name} passed"
+
+    return f"x {result.name} failed"
+    
