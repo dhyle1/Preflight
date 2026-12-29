@@ -62,4 +62,3 @@ def format_check_result(result: CheckResult) -> str:
         return f"✓ {result.name} passed"
 
     return f"x {result.name} failed"
-    
