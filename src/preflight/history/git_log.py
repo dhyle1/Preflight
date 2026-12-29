@@ -2,7 +2,6 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
-COMMIT_PREFIX = "--"
 GIT_LOG_COMMAND = ["git", "log", "--no-merges", "--numstat", "--relative", "--format="]
 
 
@@ -16,12 +15,6 @@ def parse_commits_per_file(log_output: str) -> dict[str, int]:
     counts: Counter[str] = Counter()
 
     for line in log_output.splitlines():
-        if not line.strip():
-            continue
-
-        if line.startswith(COMMIT_PREFIX):
-            continue
-
         parts = line.split("\t")
         if len(parts) != 3:
             continue
