@@ -2,7 +2,7 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
-GIT_LOG_COMMAND = ["git", "log", "--no-merges", "--numstat", "--relative", "--format="]
+GIT_LOG_COMMAND = ("git", "log", "--no-merges", "--numstat", "--relative", "--format=")
 
 
 class GitLogError(Exception):
